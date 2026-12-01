@@ -1,0 +1,131 @@
+# Run everything:   cp .env.example .env   (first time only)
+#                   docker compose up --build
+# App: http://localhost   (only nginx is published to the host)
+
+name: ecommerce
+
+services:
+  # ---------------------------------------------------------------------------
+  # Databases: one PostgreSQL per service (database-per-service).
+  # Each DB sits on a private network shared ONLY with its owning service, so
+  # order-service physically cannot connect to product-db (and vice versa).
+  # ---------------------------------------------------------------------------
+  product-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${PRODUCT_DB_NAME:?Set PRODUCT_DB_NAME in .env (cp .env.example .env)}
+      POSTGRES_USER: ${PRODUCT_DB_USER:?Set PRODUCT_DB_USER in .env}
+      POSTGRES_PASSWORD: ${PRODUCT_DB_PASSWORD:?Set PRODUCT_DB_PASSWORD in .env}
+    volumes:
+      - product-db-data:/var/lib/postgresql/data
+    networks:
+      - product-data
+    healthcheck:
+      # $$ = a literal $ for the container's shell (not interpolated by compose)
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # Debug only: connect with psql/DBeaver or run product-service from your IDE.
+    # ports:
+    #   - "5432:5432"
+
+  order-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${ORDER_DB_NAME:?Set ORDER_DB_NAME in .env (cp .env.example .env)}
+      POSTGRES_USER: ${ORDER_DB_USER:?Set ORDER_DB_USER in .env}
+      POSTGRES_PASSWORD: ${ORDER_DB_PASSWORD:?Set ORDER_DB_PASSWORD in .env}
+    volumes:
+      - order-db-data:/var/lib/postgresql/data
+    networks:
+      - order-data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # ports:
+    #   - "5433:5432"
+
+  # ---------------------------------------------------------------------------
+  # Spring Boot services
+  # ---------------------------------------------------------------------------
+  product-service:
+    build: ./product-service
+    environment:
+      # Spring maps SPRING_DATASOURCE_URL -> spring.datasource.url (relaxed binding).
+      SPRING_DATASOURCE_URL: jdbc:postgresql://product-db:5432/${PRODUCT_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${PRODUCT_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${PRODUCT_DB_PASSWORD}
+    networks:
+      - product-data
+      - services
+    depends_on:
+      product-db:
+        condition: service_healthy
+    healthcheck:
+      # busybox wget ships with the Alpine JRE image; /actuator/health returns {"status":"UP"} once ready.
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q UP || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    # Debug only: call the service directly (and needed for `npm run dev` in frontend/).
+    # ports:
+    #   - "8081:8081"
+
+  order-service:
+    build: ./order-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://order-db:5432/${ORDER_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${ORDER_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${ORDER_DB_PASSWORD}
+      # Read by application.yml -> clients.product-service.base-url
+      PRODUCT_SERVICE_URL: http://product-service:8081
+    networks:
+      - order-data
+      - services
+    depends_on:
+      order-db:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health | grep -q UP || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    # ports:
+    #   - "8082:8082"
+
+  # ---------------------------------------------------------------------------
+  # nginx: serves the React build + reverse proxy. The ONLY published port.
+  # ---------------------------------------------------------------------------
+  nginx:
+    build: ./frontend          # multi-stage: Node builds the app, nginx:alpine serves it
+    ports:
+      - "${NGINX_PORT:-80}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - services
+    depends_on:
+      # restart: true -> nginx is restarted when compose restarts a service, so it re-resolves
+      # the service's (possibly new) container IP.
+      product-service:
+        condition: service_healthy
+        restart: true
+      order-service:
+        condition: service_healthy
+        restart: true
+
+networks:
+  services:       # nginx <-> product-service <-> order-service
+  product-data:   # product-service <-> product-db only
+  order-data:     # order-service <-> order-db only
+
+volumes:
+  product-db-data:
+  order-db-data:

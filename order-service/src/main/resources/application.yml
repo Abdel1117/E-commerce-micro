@@ -1,0 +1,46 @@
+server:
+  port: 8082
+  # Trust X-Forwarded-* headers from nginx (see product-service/application.yml).
+  request:
+    header:
+      forwarded:
+        strategy: framework
+        naming: x-forwarded
+        use-prefix: true
+
+spring:
+  application:
+    name: order-service
+
+  # Local-dev defaults. In Docker: overridden by SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD.
+  datasource:
+    url: jdbc:postgresql://localhost:5433/orders
+    username: orders
+    password: orders
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    locations: classpath:db/migration
+
+# Our own settings, bound to ProductServiceProperties.
+clients:
+  product-service:
+    # ${ENV_VAR:default}: use PRODUCT_SERVICE_URL if set, else the local-dev default.
+    base-url: ${PRODUCT_SERVICE_URL:http://localhost:8081}
+    connect-timeout: 2s
+    read-timeout: 5s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method

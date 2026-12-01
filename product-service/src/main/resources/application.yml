@@ -1,0 +1,51 @@
+server:
+  port: 8081
+  # Trust the X-Forwarded-* headers set by nginx, so URLs Spring builds (the Location header,
+  # Swagger's "servers" entry) use the public host and path, e.g. http://localhost/api/products/12,
+  # instead of the internal http://product-service:8081/products/12.
+  # Safe here because only nginx can reach this service.
+  # (Boot <= 4.1: `server.forward-headers-strategy: framework`, deprecated in 4.2.
+  #  X-Forwarded-Prefix is now ignored unless use-prefix is true.)
+  request:
+    header:
+      forwarded:
+        strategy: framework
+        naming: x-forwarded
+        use-prefix: true
+
+spring:
+  application:
+    name: product-service
+
+  # Local-dev defaults, for `./mvnw spring-boot:run` against a Postgres on localhost.
+  # In Docker these are overridden by the env vars SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD:
+  # Spring's "relaxed binding" maps environment variables onto these keys automatically,
+  # much like pydantic-settings' BaseSettings.
+  datasource:
+    url: jdbc:postgresql://localhost:5432/products
+    username: products
+    password: products
+
+  jpa:
+    # Flyway owns the schema. Hibernate only checks at startup that the entities match the
+    # tables, and refuses to start if they don't. Never "update" or "create" outside a sandbox.
+    hibernate:
+      ddl-auto: validate
+    # Close the DB session when the service method returns, not after the HTTP response is
+    # rendered. Lazy-loading bugs show up during development instead of hiding.
+    open-in-view: false
+
+  # Flyway runs src/main/resources/db/migration/V*.sql at startup (like `alembic upgrade head`).
+  flyway:
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
