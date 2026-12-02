@@ -202,7 +202,7 @@ because Testcontainers can't start containers inside `docker build`.
 ├── .env.example            DB credentials and nginx port (copy to .env)
 ├── nginx/nginx.conf        SPA serving, /api routing, /docs (Swagger)
 ├── docs/ROADMAP.md         what comes after the MVP
-├── frontend/               React 18 + Vite + TypeScript (pages/, cart/, api/)
+├── frontend/               React 18 + Vite + TypeScript + Tailwind CSS v4 (pages/, cart/, api/, components/)
 ├── product-service/        Spring Boot, port 8081
 └── order-service/          Spring Boot, port 8082
 ```

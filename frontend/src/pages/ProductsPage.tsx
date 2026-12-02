@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api/client';
 import type { Category, Page, Product } from '../api/types';
 import { useCart } from '../cart/CartContext';
+import { Alert, Button, fieldClass, PageTitle } from '../components/ui';
 import { formatPrice } from '../format';
 
 export default function ProductsPage() {
@@ -44,11 +45,12 @@ export default function ProductsPage() {
 
   return (
     <section>
-      <h1>Products</h1>
+      <PageTitle>Products</PageTitle>
 
-      <form className="filters" onSubmit={onSearch}>
+      <form className="mb-5 flex flex-wrap gap-2" onSubmit={onSearch}>
         <select
           aria-label="Category"
+          className={fieldClass}
           value={categoryId ?? ''}
           onChange={(e) => {
             setPageIndex(0);
@@ -66,36 +68,40 @@ export default function ProductsPage() {
           type="search"
           placeholder="Search products…"
           aria-label="Search products"
+          className={`${fieldClass} min-w-48 flex-1`}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
         />
-        <button type="submit">Search</button>
+        <Button type="submit">Search</Button>
       </form>
 
-      {error && <p className="alert error">{error}</p>}
-      {loading && !page && <p className="muted">Loading…</p>}
-      {page && page.content.length === 0 && <p className="muted">No products match your filters.</p>}
+      {error && <Alert tone="error">{error}</Alert>}
+      {loading && !page && <p className="text-muted">Loading…</p>}
+      {page && page.content.length === 0 && <p className="text-muted">No products match your filters.</p>}
 
-      <div className="grid">
+      <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         {page?.content.map((product) => {
           const inCart = quantityInCart(product.id);
           const soldOut = product.stock === 0;
           const maxedOut = inCart >= product.stock;
           return (
-            <article key={product.id} className="card">
-              <span className="tag">{product.categoryName}</span>
-              <h2>{product.name}</h2>
-              {product.description && <p className="muted">{product.description}</p>}
-              <div className="card-footer">
+            <article key={product.id} className="flex flex-col rounded-lg border border-line bg-surface p-4">
+              <span className="self-start rounded-full bg-canvas px-2.5 py-0.5 text-xs text-muted">
+                {product.categoryName}
+              </span>
+              <h2 className="my-1.5 font-semibold">{product.name}</h2>
+              {product.description && <p className="mb-4 text-sm text-muted">{product.description}</p>}
+              {/* mt-auto keeps the price row at the bottom, so cards in a row line up. */}
+              <div className="mt-auto flex items-end justify-between gap-2">
                 <div>
                   <strong>{formatPrice(product.price)}</strong>
-                  <div className={soldOut ? 'stock out' : 'stock'}>
+                  <div className={`text-xs ${soldOut ? 'text-danger' : 'text-muted'}`}>
                     {soldOut ? 'Out of stock' : `${product.stock} in stock`}
                   </div>
                 </div>
-                <button disabled={soldOut || maxedOut} onClick={() => cart.add(product)}>
+                <Button variant="primary" disabled={soldOut || maxedOut} onClick={() => cart.add(product)}>
                   {inCart > 0 ? `Add to cart (${inCart})` : 'Add to cart'}
-                </button>
+                </Button>
               </div>
             </article>
           );
@@ -103,16 +109,16 @@ export default function ProductsPage() {
       </div>
 
       {page && page.totalPages > 1 && (
-        <nav className="pagination" aria-label="Pagination">
-          <button disabled={pageIndex === 0} onClick={() => setPageIndex((p) => p - 1)}>
+        <nav className="mt-6 flex items-center justify-center gap-4" aria-label="Pagination">
+          <Button disabled={pageIndex === 0} onClick={() => setPageIndex((p) => p - 1)}>
             ← Previous
-          </button>
+          </Button>
           <span>
             Page {page.page + 1} of {page.totalPages}
           </span>
-          <button disabled={pageIndex + 1 >= page.totalPages} onClick={() => setPageIndex((p) => p + 1)}>
+          <Button disabled={pageIndex + 1 >= page.totalPages} onClick={() => setPageIndex((p) => p + 1)}>
             Next →
-          </button>
+          </Button>
         </nav>
       )}
     </section>

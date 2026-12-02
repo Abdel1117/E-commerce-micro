@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 // Dev server only (`npm run dev`, http://localhost:5173). It forwards /api/* exactly like nginx
 // does in Docker, so the app code always calls relative /api/... URLs.
@@ -7,7 +8,7 @@ import react from '@vitejs/plugin-react';
 const stripApiPrefix = (path: string) => path.replace(/^\/api/, '');
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   server: {
     proxy: {
       '/api/products': { target: 'http://localhost:8081', rewrite: stripApiPrefix },

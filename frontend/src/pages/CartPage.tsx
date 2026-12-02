@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { api, ApiError } from '../api/client';
 import type { Order, ProblemDetail } from '../api/types';
 import { useCart } from '../cart/CartContext';
+import { Alert, Button, fieldClass, PageTitle, Table, Td, TextLink, Th } from '../components/ui';
 import { formatPrice } from '../format';
 
 export default function CartPage() {
@@ -34,33 +34,33 @@ export default function CartPage() {
   if (order) {
     return (
       <section>
-        <h1>Order placed</h1>
-        <div className="alert success">
+        <PageTitle>Order placed</PageTitle>
+        <Alert tone="success">
           Order <strong>#{order.id}</strong> is <strong>{order.status}</strong>. Total:{' '}
           <strong>{formatPrice(order.totalAmount)}</strong>
-        </div>
-        <table>
+        </Alert>
+        <Table>
           <thead>
             <tr>
-              <th>Product</th>
-              <th className="num">Unit price</th>
-              <th className="num">Qty</th>
-              <th className="num">Line total</th>
+              <Th>Product</Th>
+              <Th numeric>Unit price</Th>
+              <Th numeric>Qty</Th>
+              <Th numeric>Line total</Th>
             </tr>
           </thead>
           <tbody>
             {order.items.map((item) => (
               <tr key={item.productId}>
-                <td>{item.productName}</td>
-                <td className="num">{formatPrice(item.unitPrice)}</td>
-                <td className="num">{item.quantity}</td>
-                <td className="num">{formatPrice(item.lineTotal)}</td>
+                <Td>{item.productName}</Td>
+                <Td numeric>{formatPrice(item.unitPrice)}</Td>
+                <Td numeric>{item.quantity}</Td>
+                <Td numeric>{formatPrice(item.lineTotal)}</Td>
               </tr>
             ))}
           </tbody>
-        </table>
-        <p>
-          <Link to="/">← Continue shopping</Link>
+        </Table>
+        <p className="mt-4">
+          <TextLink to="/">← Continue shopping</TextLink>
         </p>
       </section>
     );
@@ -69,9 +69,9 @@ export default function CartPage() {
   if (cart.items.length === 0) {
     return (
       <section>
-        <h1>Cart</h1>
-        <p className="muted">
-          Your cart is empty. <Link to="/">Browse products</Link>
+        <PageTitle>Cart</PageTitle>
+        <p className="text-muted">
+          Your cart is empty. <TextLink to="/">Browse products</TextLink>
         </p>
       </section>
     );
@@ -79,60 +79,60 @@ export default function CartPage() {
 
   return (
     <section>
-      <h1>Cart</h1>
-      <table>
+      <PageTitle>Cart</PageTitle>
+      <Table>
         <thead>
           <tr>
-            <th>Product</th>
-            <th className="num">Price</th>
-            <th className="num">Quantity</th>
-            <th className="num">Subtotal</th>
-            <th />
+            <Th>Product</Th>
+            <Th numeric>Price</Th>
+            <Th numeric>Quantity</Th>
+            <Th numeric>Subtotal</Th>
+            <Th />
           </tr>
         </thead>
         <tbody>
           {cart.items.map((item) => (
             <tr key={item.productId}>
-              <td>{item.name}</td>
-              <td className="num">{formatPrice(item.price)}</td>
-              <td className="num">
+              <Td>{item.name}</Td>
+              <Td numeric>{formatPrice(item.price)}</Td>
+              <Td numeric>
                 <input
-                  className="qty"
+                  className={`${fieldClass} w-18 text-right`}
                   type="number"
                   min={1}
                   aria-label={`Quantity of ${item.name}`}
                   value={item.quantity}
                   onChange={(e) => cart.setQuantity(item.productId, Math.max(1, Number(e.target.value) || 1))}
                 />
-              </td>
-              <td className="num">{formatPrice(item.price * item.quantity)}</td>
-              <td className="num">
-                <button className="link" onClick={() => cart.remove(item.productId)}>
+              </Td>
+              <Td numeric>{formatPrice(item.price * item.quantity)}</Td>
+              <Td numeric>
+                <Button variant="link" onClick={() => cart.remove(item.productId)}>
                   Remove
-                </button>
-              </td>
+                </Button>
+              </Td>
             </tr>
           ))}
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={3}>
+            <Td colSpan={3}>
               <strong>Total</strong>
-            </td>
-            <td className="num">
+            </Td>
+            <Td numeric>
               <strong>{formatPrice(cart.totalPrice)}</strong>
-            </td>
-            <td />
+            </Td>
+            <Td />
           </tr>
         </tfoot>
-      </table>
+      </Table>
 
       {problem && (
-        <div className="alert error" role="alert">
+        <Alert tone="error" role="alert">
           <strong>{problem.title ?? 'Error'}</strong>
           {problem.detail && <div>{problem.detail}</div>}
           {problem.errors && (
-            <ul>
+            <ul className="mt-1.5 list-disc pl-5">
               {Object.entries(problem.errors).map(([field, message]) => (
                 <li key={field}>
                   {field}: {message}
@@ -140,13 +140,13 @@ export default function CartPage() {
               ))}
             </ul>
           )}
-        </div>
+        </Alert>
       )}
 
-      <div className="actions">
-        <button className="primary" onClick={placeOrder} disabled={placing}>
+      <div className="mt-4 flex justify-end">
+        <Button variant="primary" onClick={placeOrder} disabled={placing}>
           {placing ? 'Placing order…' : 'Place order'}
-        </button>
+        </Button>
       </div>
     </section>
   );
